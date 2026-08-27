@@ -1,0 +1,28 @@
+# بيانات شخصية - لا تُرفع لأنها نتائج تتبعك الخاصة
+game_results.csv
+*.csv
+
+# لقطات شاشة تجريبية
+*.png
+!templates/*.png
+full_screen_*.png
+test_cell_*.png
+strip_*.png
+integration_test_cell.png
+templates_preview.png
+
+# بايثون
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+
+# أنظمة تشغيل
+.DS_Store
+Thumbs.db
+
+# أدوات تحرير
+.vscode/
+.idea/

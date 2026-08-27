@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لوحة مراقبة عجلة الحظ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0B0F14;
+    --panel: #121821;
+    --panel-2: #161D27;
+    --border: #232B36;
+    --text: #EAF0F4;
+    --muted: #7C8894;
+    --amber: #E8A23D;
+    --teal: #5FD3C0;
+    --lemon: #F2C94C;
+    --watermelon: #EB5757;
+    --seven: #BB6BD9;
+    --good: #4CD98A;
+    --bad: #EB5757;
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: radial-gradient(1200px 600px at 80% -10%, #101823 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: 'IBM Plex Sans Arabic', sans-serif;
+    margin: 0;
+    padding: 24px;
+    min-height: 100vh;
+  }
+
+  .mono { font-family: 'IBM Plex Mono', monospace; }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  h1 {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 22px;
+    font-weight: 600;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    letter-spacing: 0.2px;
+  }
+
+  .rec-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--muted);
+    transition: background .3s;
+  }
+  .rec-dot.live {
+    background: var(--amber);
+    box-shadow: 0 0 0 0 rgba(232,162,61,0.6);
+    animation: pulse 1.6s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(232,162,61,0.55); }
+    70% { box-shadow: 0 0 0 10px rgba(232,162,61,0); }
+    100% { box-shadow: 0 0 0 0 rgba(232,162,61,0); }
+  }
+
+  .controls { display: flex; gap: 10px; align-items: center; }
+
+  button {
+    font-family: 'IBM Plex Sans Arabic', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 9px 18px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    cursor: pointer;
+    transition: all .15s;
+  }
+  button:hover { border-color: var(--teal); }
+  button:active { transform: scale(0.97); }
+  button.primary { background: var(--amber); color: #1A1200; border-color: var(--amber); font-weight: 600; }
+  button.primary:hover { filter: brightness(1.08); }
+  button.danger { background: transparent; color: var(--watermelon); border-color: var(--watermelon); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+
+  .badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .badge.ok { color: var(--good); border-color: var(--good); }
+  .badge.err { color: var(--bad); border-color: var(--bad); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1.4fr;
+    gap: 18px;
+    margin-bottom: 18px;
+  }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+  }
+
+  .panel-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin: 0 0 14px 0;
+  }
+
+  /* --- خلية المعاينة الحية --- */
+  .cell-preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  #cellImg {
+    width: 140px;
+    height: 158px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 2px solid var(--border);
+    background: var(--panel-2);
+  }
+  .last-result {
+    text-align: center;
+  }
+  .last-result .symbol-name {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 20px;
+    font-weight: 600;
+  }
+  .last-result .meta {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* --- حلقة النتائج (Signature element) --- */
+  .ring-wrap { display: flex; align-items: center; justify-content: center; }
+  .ring-legend {
+    display: flex; gap: 16px; justify-content: center; margin-top: 10px;
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted);
+  }
+  .ring-legend span { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  /* --- إحصائيات --- */
+  .stats-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+  }
+  .stats-row:last-child { border-bottom: none; }
+  .stats-label { display: flex; align-items: center; gap: 8px; color: var(--text); font-family: 'IBM Plex Sans Arabic', sans-serif; }
+  .stats-numbers { display: flex; gap: 14px; color: var(--muted); }
+  .stats-numbers b { color: var(--text); }
+  .delta-good { color: var(--good); }
+  .delta-bad { color: var(--bad); }
+
+  .chi-box {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12.5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* --- سجل مباشر --- */
+  table { width: 100%; border-collapse: collapse; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; }
+  th { text-align: right; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  td { padding: 7px 8px; border-bottom: 1px solid #1A212B; }
+  #logBody tr:first-child { animation: fadein .4s; }
+  @keyframes fadein { from { background: rgba(232,162,61,0.15); } to { background: transparent; } }
+  .log-symbol { display: flex; align-items: center; gap: 7px; }
+
+  .empty-state { color: var(--muted); text-align: center; padding: 30px 0; font-size: 13px; }
+
+  /* --- المعايرة --- */
+  details { margin-top: 18px; }
+  summary {
+    cursor: pointer;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    color: var(--teal);
+    padding: 6px 0;
+  }
+  .calib-body { padding-top: 14px; display: flex; flex-direction: column; gap: 14px; }
+  .calib-canvas-wrap { position: relative; max-width: 100%; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  #fullImg { width: 100%; display: block; }
+  #calibCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; cursor: crosshair; }
+  .calib-inputs { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
+  .field input[type=number] {
+    width: 90px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text); font-family: 'IBM Plex Mono', monospace; font-size: 13px;
+  }
+  input[type=range] { accent-color: var(--amber); }
+  .settings-row { display: flex; align-items: center; gap: 12px; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: var(--muted); }
+
+  footer { text-align: center; color: var(--muted); font-size: 11px; margin-top: 26px; font-family: 'IBM Plex Mono', monospace; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span class="rec-dot" id="recDot"></span> لوحة مراقبة عجلة الحظ</h1>
+  <div class="controls">
+    <span class="badge" id="adbBadge">ADB: جارٍ الفحص...</span>
+    <button id="btnStart" class="primary">بدء التتبع</button>
+    <button id="btnStop">إيقاف</button>
+    <button id="btnExport">تصدير CSV</button>
+    <button id="btnReset" class="danger">تصفير البيانات</button>
+  </div>
+</header>
+
+<div class="grid">
+  <!-- لوحة المعاينة الحية + الحلقة -->
+  <div class="panel">
+    <p class="panel-title">المعاينة الحية</p>
+    <div class="cell-preview">
+      <img id="cellImg" src="" alt="لا توجد بيانات بعد">
+      <div class="last-result">
+        <div class="symbol-name mono" id="lastSymbol">—</div>
+        <div class="meta" id="lastMeta">بانتظار أول نتيجة</div>
+      </div>
+    </div>
+
+    <div class="ring-wrap">
+      <svg id="ringSvg" width="220" height="220" viewBox="0 0 220 220"></svg>
+    </div>
+    <div class="ring-legend">
+      <span><i class="dot" style="background:var(--lemon)"></i> ليمون</span>
+      <span><i class="dot" style="background:var(--watermelon)"></i> بطيخ</span>
+      <span><i class="dot" style="background:var(--seven)"></i> 77</span>
+    </div>
+  </div>
+
+  <!-- لوحة الإحصائيات -->
+  <div class="panel">
+    <p class="panel-title">التوزيع التراكمي مقابل النسب المعلنة من اللعبة</p>
+    <div id="statsRows"></div>
+    <div class="chi-box">
+      <span>اختبار Chi-Square</span>
+      <span class="mono" id="chiValue">— يحتاج 10 نتائج على الأقل</span>
+    </div>
+  </div>
+</div>
+
+<!-- سجل مباشر -->
+<div class="panel" style="margin-bottom:18px;">
+  <p class="panel-title">السجل المباشر (آخر 30 نتيجة)</p>
+  <table>
+    <thead><tr><th>الوقت</th><th>الرمز</th><th>الثقة</th></tr></thead>
+    <tbody id="logBody"></tbody>
+  </table>
+  <div class="empty-state" id="logEmpty">لا توجد نتائج مسجلة بعد. اضغط "بدء التتبع" للبدء.</div>
+</div>
+
+<!-- الإعدادات والمعايرة -->
+<div class="panel">
+  <p class="panel-title">الإعدادات والمعايرة</p>
+
+  <div class="settings-row">
+    <label>عتبة الثقة (Threshold):</label>
+    <input type="range" id="thresholdSlider" min="0.1" max="0.6" step="0.01" value="0.30">
+    <span class="mono" id="thresholdValue">0.30</span>
+  </div>
+  <br>
+  <div class="settings-row">
+    <label>فترة الالتقاط (ثانية):</label>
+    <input type="range" id="pollSlider" min="0.5" max="3" step="0.1" value="1.0">
+    <span class="mono" id="pollValue">1.0s</span>
+  </div>
+
+  <details>
+    <summary>▸ معايرة منطقة المراقبة (تحديد الخلية بالسحب على صورة حقيقية)</summary>
+    <div class="calib-body">
+      <button id="btnCapture">التقط لقطة كاملة الآن</button>
+      <div class="calib-canvas-wrap" id="calibWrap" style="display:none;">
+        <img id="fullImg" src="">
+        <canvas id="calibCanvas"></canvas>
+      </div>
+      <div class="calib-inputs">
+        <div class="field"><label>LEFT</label><input type="number" id="inTop2" style="display:none"></div>
+        <div class="field"><label>Left</label><input type="number" id="inLeft"></div>
+        <div class="field"><label>Top</label><input type="number" id="inTop"></div>
+        <div class="field"><label>Width</label><input type="number" id="inWidth"></div>
+        <div class="field"><label>Height</label><input type="number" id="inHeight"></div>
+        <button id="btnSaveRegion" class="primary">حفظ المنطقة</button>
+      </div>
+      <div class="meta" style="font-family:'IBM Plex Mono',monospace; color:var(--muted); font-size:11.5px;">
+        اسحب مستطيلاً حول الخلية التي تريد مراقبتها (آخر خلية في شريط النتائج)، ثم اضغط "حفظ المنطقة".
+      </div>
+    </div>
+  </details>
+</div>
+
+<footer>يعمل محليًا على جهازك فقط · لا يُرسَل أي شيء لأي سيرفر خارجي</footer>
+
+<script>
+const SYMBOL_COLOR = { lemon: 'var(--lemon)', watermelon: 'var(--watermelon)', seven: 'var(--seven)' };
+const SYMBOL_COLOR_HEX = { lemon: '#F2C94C', watermelon: '#EB5757', seven: '#BB6BD9' };
+const SYMBOL_AR = { lemon: 'ليمون', watermelon: 'بطيخ', seven: '77' };
+
+let isRunning = false;
+let naturalW = 0, naturalH = 0;
+
+async function fetchStatus() {
+  const res = await fetch('/api/status');
+  const s = await res.json();
+  isRunning = s.running;
+
+  document.getElementById('recDot').classList.toggle('live', isRunning);
+  document.getElementById('btnStart').disabled = isRunning;
+  document.getElementById('btnStop').disabled = !isRunning;
+
+  const adbBadge = document.getElementById('adbBadge');
+  adbBadge.textContent = 'ADB: ' + (s.adb_connected ? 'متصل' : 'غير متصل');
+  adbBadge.className = 'badge ' + (s.adb_connected ? 'ok' : 'err');
+
+  if (s.last_result) {
+    document.getElementById('lastSymbol').textContent = SYMBOL_AR[s.last_result.symbol] || s.last_result.symbol;
+    document.getElementById('lastSymbol').style.color = SYMBOL_COLOR_HEX[s.last_result.symbol] || '#fff';
+    document.getElementById('lastMeta').textContent = s.last_result.timestamp + '  ·  ثقة ' + s.last_result.confidence;
+  }
+
+  renderStats(s);
+
+  // مزامنة قيم المعايرة/الإعدادات مع القيم الحالية (فقط لو المستخدم لم يفتح لوحة المعايرة)
+  if (!document.querySelector('details').open) {
+    document.getElementById('thresholdSlider').value = s.threshold;
+    document.getElementById('thresholdValue').textContent = Number(s.threshold).toFixed(2);
+    document.getElementById('pollSlider').value = s.poll_interval;
+    document.getElementById('pollValue').textContent = s.poll_interval + 's';
+  }
+  document.getElementById('inLeft').value = s.region.left;
+  document.getElementById('inTop').value = s.region.top;
+  document.getElementById('inWidth').value = s.region.width;
+  document.getElementById('inHeight').value = s.region.height;
+}
+
+function renderStats(s) {
+  const order = ['watermelon', 'seven', 'lemon'];
+  const rows = document.getElementById('statsRows');
+  rows.innerHTML = '';
+  order.forEach(sym => {
+    const count = s.counts[sym] || 0;
+    const pct = s.percentages[sym] || 0;
+    const declared = s.declared_percentages[sym];
+    const delta = (pct - declared).toFixed(1);
+    const deltaClass = Math.abs(delta) <= 5 ? 'delta-good' : 'delta-bad';
+    const row = document.createElement('div');
+    row.className = 'stats-row';
+    row.innerHTML = `
+      <span class="stats-label"><i class="dot" style="background:${SYMBOL_COLOR_HEX[sym]}"></i> ${SYMBOL_AR[sym]}</span>
+      <span class="stats-numbers">
+        <span>عدد: <b>${count}</b></span>
+        <span>فعلي: <b>${pct}%</b></span>
+        <span>معلن: <b>${declared}%</b></span>
+        <span class="${deltaClass}">Δ ${delta > 0 ? '+' : ''}${delta}%</span>
+      </span>`;
+    rows.appendChild(row);
+  });
+
+  const chiEl = document.getElementById('chiValue');
+  if (s.chi_square !== null) {
+    const passed = s.p_value >= 0.05;
+    chiEl.innerHTML = `χ²=${s.chi_square} &nbsp; p=${s.p_value} &nbsp; ` +
+      `<span style="color:${passed ? 'var(--good)' : 'var(--bad)'}">${passed ? '✓ متوافق مع النسب المعلنة' : '⚠ انحراف ملحوظ'}</span>`;
+  } else {
+    chiEl.textContent = `— يحتاج 10 نتائج على الأقل (${s.total}/10)`;
+  }
+}
+
+async function fetchResults() {
+  const res = await fetch('/api/results?limit=30');
+  const results = await res.json();
+  const body = document.getElementById('logBody');
+  const empty = document.getElementById('logEmpty');
+  empty.style.display = results.length ? 'none' : 'block';
+  body.innerHTML = '';
+  results.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${r.timestamp}</td>
+      <td><span class="log-symbol"><i class="dot" style="background:${SYMBOL_COLOR_HEX[r.symbol]}"></i>${SYMBOL_AR[r.symbol] || r.symbol}</span></td>
+      <td>${r.confidence}</td>`;
+    body.appendChild(tr);
+  });
+  drawRing(results.slice(0, 24).reverse());
+}
+
+function drawRing(results) {
+  const svg = document.getElementById('ringSvg');
+  const cx = 110, cy = 110, r = 85, thickness = 14;
+  const n = Math.max(results.length, 1);
+  svg.innerHTML = '';
+
+  // خلفية الحلقة
+  const bgCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  bgCircle.setAttribute('cx', cx); bgCircle.setAttribute('cy', cy); bgCircle.setAttribute('r', r);
+  bgCircle.setAttribute('fill', 'none'); bgCircle.setAttribute('stroke', '#1A212B');
+  bgCircle.setAttribute('stroke-width', thickness);
+  svg.appendChild(bgCircle);
+
+  const anglePer = 360 / Math.max(n, 24);
+  results.forEach((res, i) => {
+    const startAngle = -90 + i * anglePer;
+    const endAngle = startAngle + anglePer * 0.82;
+    const path = describeArc(cx, cy, r, startAngle, endAngle);
+    const arc = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    arc.setAttribute('d', path);
+    arc.setAttribute('stroke', SYMBOL_COLOR_HEX[res.symbol] || '#555');
+    arc.setAttribute('stroke-width', thickness);
+    arc.setAttribute('fill', 'none');
+    arc.setAttribute('stroke-linecap', 'round');
+    arc.setAttribute('opacity', 0.35 + 0.65 * (i / n));
+    svg.appendChild(arc);
+  });
+
+  // نص المركز
+  const totalText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  totalText.setAttribute('x', cx); totalText.setAttribute('y', cy - 4);
+  totalText.setAttribute('text-anchor', 'middle');
+  totalText.setAttribute('fill', '#EAF0F4');
+  totalText.setAttribute('font-family', 'Space Grotesk, sans-serif');
+  totalText.setAttribute('font-size', '26');
+  totalText.setAttribute('font-weight', '600');
+  totalText.textContent = results.length;
+  svg.appendChild(totalText);
+
+  const subText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  subText.setAttribute('x', cx); subText.setAttribute('y', cy + 16);
+  subText.setAttribute('text-anchor', 'middle');
+  subText.setAttribute('fill', '#7C8894');
+  subText.setAttribute('font-family', 'IBM Plex Mono, monospace');
+  subText.setAttribute('font-size', '10');
+  subText.textContent = 'آخر النتائج';
+  svg.appendChild(subText);
+}
+
+function polarToCartesian(cx, cy, r, angleDeg) {
+  const rad = (angleDeg - 90) * Math.PI / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+}
+function describeArc(cx, cy, r, startAngle, endAngle) {
+  const start = polarToCartesian(cx, cy, r, endAngle);
+  const end = polarToCartesian(cx, cy, r, startAngle);
+  const largeArcFlag = endAngle - startAngle <= 180 ? '0' : '1';
+  return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArcFlag} 0 ${end.x} ${end.y}`;
+}
+
+function refreshCellImage() {
+  if (!isRunning) return;
+  document.getElementById('cellImg').src = '/api/cell_image?t=' + Date.now();
+}
+
+// ---------- الأزرار ----------
+document.getElementById('btnStart').onclick = async () => {
+  const res = await fetch('/api/start', { method: 'POST' });
+  const data = await res.json();
+  if (!data.ok) alert(data.error);
+};
+document.getElementById('btnStop').onclick = () => fetch('/api/stop', { method: 'POST' });
+document.getElementById('btnExport').onclick = () => window.location.href = '/api/export';
+document.getElementById('btnReset').onclick = async () => {
+  if (confirm('هل أنت متأكد من حذف كل البيانات المسجلة؟')) {
+    await fetch('/api/reset', { method: 'POST' });
+    fetchResults();
+  }
+};
+
+document.getElementById('thresholdSlider').oninput = (e) => {
+  document.getElementById('thresholdValue').textContent = Number(e.target.value).toFixed(2);
+};
+document.getElementById('thresholdSlider').onchange = (e) => {
+  fetch('/api/config/threshold', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ threshold: parseFloat(e.target.value) })
+  });
+};
+document.getElementById('pollSlider').oninput = (e) => {
+  document.getElementById('pollValue').textContent = e.target.value + 's';
+};
+document.getElementById('pollSlider').onchange = (e) => {
+  fetch('/api/config/poll_interval', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ seconds: parseFloat(e.target.value) })
+  });
+};
+
+// ---------- المعايرة (سحب وتحديد) ----------
+document.getElementById('btnCapture').onclick = async () => {
+  const btn = document.getElementById('btnCapture');
+  btn.textContent = 'جارٍ الالتقاط...'; btn.disabled = true;
+  try {
+    const res = await fetch('/api/full_screenshot');
+    if (!res.ok) { const e = await res.json(); alert(e.error); return; }
+    naturalW = parseInt(res.headers.get('X-Image-Width'));
+    naturalH = parseInt(res.headers.get('X-Image-Height'));
+    const blob = await res.blob();
+    document.getElementById('fullImg').src = URL.createObjectURL(blob);
+    document.getElementById('calibWrap').style.display = 'block';
+    setTimeout(setupCanvas, 100);
+  } finally {
+    btn.textContent = 'التقط لقطة كاملة الآن'; btn.disabled = false;
+  }
+};
+
+function setupCanvas() {
+  const img = document.getElementById('fullImg');
+  const canvas = document.getElementById('calibCanvas');
+  canvas.width = img.clientWidth;
+  canvas.height = img.clientHeight;
+  const ctx = canvas.getContext('2d');
+
+  // ارسم المنطقة الحالية كنقطة انطلاق
+  const scaleX = canvas.width / naturalW;
+  const scaleY = canvas.height / naturalH;
+  const cur = {
+    left: parseFloat(document.getElementById('inLeft').value) * scaleX,
+    top: parseFloat(document.getElementById('inTop').value) * scaleY,
+    width: parseFloat(document.getElementById('inWidth').value) * scaleX,
+    height: parseFloat(document.getElementById('inHeight').value) * scaleY,
+  };
+  drawSelection(ctx, canvas, cur);
+
+  let dragging = false, startX = 0, startY = 0;
+  canvas.onmousedown = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    startX = e.clientX - rect.left; startY = e.clientY - rect.top;
+    dragging = true;
+  };
+  canvas.onmousemove = (e) => {
+    if (!dragging) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    const sel = { left: Math.min(startX, x), top: Math.min(startY, y), width: Math.abs(x - startX), height: Math.abs(y - startY) };
+    drawSelection(ctx, canvas, sel);
+    updateInputsFromCanvasSel(sel, scaleX, scaleY);
+  };
+  canvas.onmouseup = () => { dragging = false; };
+}
+
+function drawSelection(ctx, canvas, sel) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.clearRect(sel.left, sel.top, sel.width, sel.height);
+  ctx.strokeStyle = '#E8A23D';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(sel.left, sel.top, sel.width, sel.height);
+}
+
+function updateInputsFromCanvasSel(sel, scaleX, scaleY) {
+  document.getElementById('inLeft').value = Math.round(sel.left / scaleX);
+  document.getElementById('inTop').value = Math.round(sel.top / scaleY);
+  document.getElementById('inWidth').value = Math.round(sel.width / scaleX);
+  document.getElementById('inHeight').value = Math.round(sel.height / scaleY);
+}
+
+document.getElementById('btnSaveRegion').onclick = async () => {
+  const body = {
+    left: parseInt(document.getElementById('inLeft').value),
+    top: parseInt(document.getElementById('inTop').value),
+    width: parseInt(document.getElementById('inWidth').value),
+    height: parseInt(document.getElementById('inHeight').value),
+  };
+  await fetch('/api/config/region', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+  });
+  alert('تم حفظ منطقة المراقبة بنجاح');
+};
+
+// ---------- حلقات التحديث ----------
+setInterval(fetchStatus, 1000);
+setInterval(fetchResults, 1500);
+setInterval(refreshCellImage, 1000);
+fetchStatus();
+fetchResults();
+</script>
+</body>
+</html>

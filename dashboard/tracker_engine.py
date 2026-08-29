@@ -9,28 +9,25 @@ import io
 import os
 import sys
 import re
+import math
 import subprocess
 import threading
 import time
 import hashlib
 from datetime import datetime
 
-# مجلد game_tracker (الأب لمجلد dashboard) يحتوي config_wheel.py و symbol_matcher.py
 PARENT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PARENT_DIR not in sys.path:
     sys.path.insert(0, PARENT_DIR)
 
 from PIL import Image
-from scipy import stats as scipy_stats
 
 import config_wheel as cfg
 from symbol_matcher import classify_cell
 
 CONFIG_PATH = os.path.join(PARENT_DIR, "config_wheel.py")
 
-# النسب المعلنة من اللعبة نفسها (من نافذة "سجل اليانصيب")
 DECLARED_PERCENTAGES = {"watermelon": 0.40, "seven": 0.16, "lemon": 0.44}
-
 SYMBOL_LABELS_AR = {"lemon": "ليمون", "watermelon": "بطيخ", "seven": "77"}
 
 
@@ -54,17 +51,15 @@ class WheelTrackerEngine:
         self.lock = threading.Lock()
         self.running = False
         self.thread = None
-        self.results = []  # [{ "timestamp": ..., "symbol": ..., "confidence": ... }, ...]
+        self.results = []
         self.symbol_counts = {"lemon": 0, "watermelon": 0, "seven": 0}
         self.last_cell_png = None
         self.last_hash = None
         self.last_error = None
         self.adb_connected = False
-
         self._ensure_csv_header()
         self._load_existing_csv()
 
-    # ---------- إدارة CSV ----------
     def _csv_path(self):
         path = cfg.OUTPUT_CSV
         if not os.path.isabs(path):
@@ -95,7 +90,6 @@ class WheelTrackerEngine:
             writer = csv.writer(f)
             writer.writerow([timestamp, symbol, f"{confidence:.3f}"])
 
-    # ---------- التحكم ----------
     def check_adb(self):
         try:
             result = subprocess.run(
@@ -168,14 +162,12 @@ class WheelTrackerEngine:
 
             time.sleep(poll_interval)
 
-    # ---------- لقطة كاملة للمعايرة ----------
     def capture_full_screenshot_png(self):
         img = grab_screenshot()
         buf = io.BytesIO()
         img.save(buf, format="PNG")
         return buf.getvalue(), img.size
 
-    # ---------- الحالة للواجهة ----------
     def get_status(self):
         with self.lock:
             total = sum(self.symbol_counts.values())
@@ -196,9 +188,9 @@ class WheelTrackerEngine:
                 total * DECLARED_PERCENTAGES["seven"],
                 total * DECLARED_PERCENTAGES["lemon"],
             ]
-            chi2, p = scipy_stats.chisquare(f_obs=observed, f_exp=expected)
+            chi2 = sum((o - e) ** 2 / e for o, e in zip(observed, expected))
             chi_square = round(float(chi2), 3)
-            p_value = round(float(p), 4)
+            p_value = round(math.exp(-chi2 / 2), 4)
 
         percentages = {}
         for sym, count in counts.items():
@@ -229,14 +221,13 @@ class WheelTrackerEngine:
         with self.lock:
             return self.last_cell_png
 
-    # ---------- تحديث الإعدادات (يُكتب في config_wheel.py مباشرة) ----------
     def update_region(self, top, left, width, height):
         self._patch_config_dict("CELL_REGION", {
             "top": int(top), "left": int(left), "width": int(width), "height": int(height)
         })
         cfg.CELL_REGION = {"top": int(top), "left": int(left), "width": int(width), "height": int(height)}
         with self.lock:
-            self.last_hash = None  # فرض إعادة تصنيف عند أول التقاطة بعد التغيير
+            self.last_hash = None
 
     def update_threshold(self, threshold: float):
         self._patch_config_scalar("DOMINANT_THRESHOLD", float(threshold))
